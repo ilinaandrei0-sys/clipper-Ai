@@ -1,0 +1,10 @@
+services:
+  clipper-ai:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - clipper_data:/data
+    restart: unless-stopped
+volumes:
+  clipper_data:
