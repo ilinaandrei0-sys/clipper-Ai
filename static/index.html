@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLIPPER AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090b11;color:white;font-family:Arial,sans-serif}
+header{padding:22px;border-bottom:1px solid #292d3a;font-size:23px;font-weight:bold}
+header span{color:#ff405e}
+main{max-width:650px;margin:35px auto;padding:18px}
+h1{font-size:38px;line-height:1.1}
+h1 span{color:#ff405e}
+p{color:#aab1c0;line-height:1.6}
+.card{background:#151a26;border:1px solid #30394a;border-radius:17px;padding:20px;margin-top:22px}
+label{display:block;margin:18px 0 9px;font-weight:bold;font-size:14px}
+input,select{width:100%;padding:14px;background:#090e18;color:white;border:1px solid #394356;border-radius:9px}
+button{width:100%;padding:16px;border:0;border-radius:10px;background:#ff405e;color:white;font-weight:bold;margin-top:20px}
+button:disabled{opacity:.4}
+.hint{font-size:12px}
+.result{border:1px solid #394356;padding:14px;border-radius:10px;margin-top:12px}
+a{color:#ff7184}
+</style>
+</head>
+<body>
+<header>CLIPPER<span>AI</span></header>
+<main>
+<p>AI VIDEO CLIPPING STUDIO</p>
+<h1>Tu alegi videoclipul.<br><span>AI-ul găsește momentele.</span></h1>
+<p>Funny, emoționant, surprinzător sau interesant. Transformă videoclipurile în clipuri verticale pentru TikTok.</p>
+
+<div class="card">
+<label>1. LINK YOUTUBE</label>
+<input id="yt" placeholder="https://youtube.com/watch?v=...">
+<button id="check" style="background:#30394a">VERIFICĂ LINKUL</button>
+<p class="hint">Linkul identifică videoclipul. Pentru procesare trebuie încărcat și fișierul video obținut cu drept de utilizare.</p>
+
+<label>2. ÎNCARCĂ VIDEOCLIPUL</label>
+<input id="file" type="file" accept="video/*">
+<p id="fname" class="hint">Niciun videoclip încărcat.</p>
+
+<label>3. STILUL EDITĂRII</label>
+<select id="style">
+<option value="VIRAL">🔥 VIRAL</option>
+<option value="PODCAST PRO">🎬 PODCAST PRO</option>
+<option value="AGRESIV">⚡ AGRESIV</option>
+</select>
+
+<label>NUMĂRUL DE CLIPURI</label>
+<select id="count">
+<option>3</option>
+<option selected>5</option>
+<option>8</option>
+<option>10</option>
+</select>
+
+<button id="go" disabled>ANALIZEAZĂ ȘI GENEREAZĂ</button>
+<div id="status"></div>
+<div id="results"></div>
+</div>
+</main>
+
+<script>
+let videoId=null;
+const $=id=>document.getElementById(id);
+
+$('check').onclick=async()=>{
+let f=new FormData();
+f.append('url',$('yt').value);
+try{
+let r=await fetch('/api/youtube-check',{method:'POST',body:f});
+let d=await r.json();
+$('status').textContent=r.ok?d.message:d.detail;
+}catch(e){$('status').textContent='Eroare la verificarea linkului.'}
+};
+
+$('file').onchange=async()=>{
+let file=$('file').files[0];
+if(!file)return;
+$('fname').textContent=file.name;
+$('status').textContent='Se încarcă videoclipul...';
+let f=new FormData();
+f.append('video',file);
+try{
+let r=await fetch('/api/upload',{method:'POST',body:f});
+let d=await r.json();
+if(!r.ok)throw Error(d.detail);
+videoId=d.video_id;
+$('status').textContent='Videoclip încărcat. Poți începe!';
+$('go').disabled=false;
+}catch(e){$('status').textContent=e.message}
+};
+
+$('go').onclick=async()=>{
+if(!videoId)return;
+$('go').disabled=true;
+$('status').textContent='AI-ul analizează videoclipul...';
+$('results').innerHTML='';
+try{
+let r=await fetch('/api/analyze/'+videoId+'?style='+encodeURIComponent($('style').value)+'&count='+$('count').value,{method:'POST'});
+let d=await r.json();
+if(!r.ok)throw Error(d.detail);
+let job=d.job_id;
+let timer=setInterval(async()=>{
+try{
+let response=await fetch('/api/jobs/'+job);
+let result=await response.json();
+if(result.status==='processing')return;
+clearInterval(timer);
+$('go').disabled=false;
+if(result.status==='error'){
+$('status').textContent=result.error;
+return;
+}
+$('status').textContent='Clipurile sunt gata!';
+$('results').innerHTML=result.clips.map((c,i)=>`
+<div class="result">
+<b>CLIP ${i+1}</b>
+<p>${c.hook}</p>
+<a href="${c.download_url}">DESCARCĂ MP4 ↓</a>
+</div>`).join('');
+}catch(e){clearInterval(timer);$('status').textContent=e.message;$('go').disabled=false}
+},3000);
+}catch(e){$('status').textContent=e.message;$('go').disabled=false}
+};
+</script>
+</body>
+</html>
